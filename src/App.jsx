@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react'
-import apiConfig, { getWsUrl } from './apiConfig'
+import { getWsUrl, isDemo } from './apiConfig'
 
 // ─── Config ───────────────────────────────────────────────────────────────────
 const PING_INTERVAL_MS = 60_000 // send location every 60s when clocked in
@@ -16,7 +16,34 @@ export const WSContext = React.createContext(null)
 
 // ─── App ──────────────────────────────────────────────────────────────────────
 export default function App() {
-  const [screen, setScreen] = useState('dashboard')   // dashboard | incident | shifts | profile
+  return isDemo ? <DemoApp /> : <LiveApp />
+}
+
+function DemoApp() {
+  const [theme, setTheme] = useState('dark')
+  const [clockedIn, setClockedIn] = useState(false)
+  const [sosTime, setSosTime] = useState(null)
+  const [report, setReport] = useState(null)
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme
+    document.title = 'Guard Demo | Garud Kavach'
+  }, [theme])
+
+  const ctx = {
+    clockedIn, report, setReport,
+    lastPos: clockedIn ? { lat: 12.9716, lng: 77.5946 } : null,
+    clockIn: () => setClockedIn(true),
+    clockOut: () => setClockedIn(false),
+    sosTime, sosSent: Boolean(sosTime),
+    sendSOS: () => setSosTime(new Date().toLocaleTimeString()),
+    clearSosSent: () => setSosTime(null),
+  }
+  return <GuardScreens ctx={ctx} theme={theme}
+    toggleTheme={() => setTheme(t => t === 'dark' ? 'light' : 'dark')}
+    handleLogout={() => window.location.assign('/')} />
+}
+
+function LiveApp() {
   const [theme, setTheme] = useState(() => localStorage.getItem('guard_theme') || 'dark')
   const [token, setToken] = useState(() =>
     new URLSearchParams(window.location.search).get('license') ||
@@ -47,7 +74,6 @@ export default function App() {
   const handleLogout = () => {
     localStorage.removeItem('guard_license')
     setToken('')
-    setScreen('dashboard')
     window.location.reload()
   }
 
@@ -179,12 +205,27 @@ export default function App() {
 
   const ctx = { wsState, clockedIn, lastPos, clockIn, clockOut, sendSOS, sendMsg, token, sosSent, sosTime, clearSosSent }
 
+  return <GuardScreens ctx={ctx} theme={theme} toggleTheme={toggleTheme} handleLogout={handleLogout} />
+}
+
+function GuardScreens({ ctx, theme, toggleTheme, handleLogout }) {
+  const [screen, setScreen] = useState('dashboard')
+  useEffect(() => { window.scrollTo(0, 0) }, [screen])
+
   return (
     <WSContext.Provider value={ctx}>
       <div className="app">
+        {isDemo && (
+          <aside className="demo-bar">
+            <strong>Interactive demo</strong>
+            <a href="/demo">Reset</a>
+            <a href="/">Exit demo</a>
+            <p>Sample GPS only. Reports and SOS alerts stay in this tab.</p>
+          </aside>
+        )}
         {/* ── Screen router ── */}
         {screen === 'dashboard' && <Dashboard onNav={setScreen} theme={theme} toggleTheme={toggleTheme} />}
-        {screen === 'incident'  && <IncidentForm onBack={() => setScreen('dashboard')} />}
+        {screen === 'incident'  && <IncidentForm onDemoReport={ctx.setReport} onBack={() => setScreen('dashboard')} />}
         {screen === 'shifts'    && <ShiftSchedule onBack={() => setScreen('dashboard')} />}
         {screen === 'profile'   && <Profile onBack={() => setScreen('dashboard')} onLogout={handleLogout} />}
 

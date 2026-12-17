@@ -364,3 +364,32 @@ label {
 .status-dot-pulse {
   animation: pulse-dot 2s ease-in-out infinite;
 }
+
+.demo-link {
+  margin-top: 1rem;
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  text-decoration: none;
+}
+.demo-link:hover { border-color: var(--text); }
+.demo-caption {
+  margin-top: .5rem;
+  text-align: center;
+  font-size: .8rem;
+  color: var(--text-muted);
+}
+.demo-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .4rem 1rem;
+  padding: .85rem 1.25rem;
+  background: var(--accent-soft);
+  border-bottom: 1px solid var(--border);
+  font-size: .82rem;
+}
+.demo-bar strong { margin-right: auto; }
+.demo-bar a { color: inherit; text-underline-offset: 3px; }
+.demo-bar p { width: 100%; color: var(--text-muted); font-size: .77rem; }
+.demo-report { margin-bottom: 1rem; overflow-wrap: anywhere; font-size: .88rem; }
+.demo-report p { margin-top: .3rem; color: var(--text-muted); }

@@ -1,6 +1,6 @@
 import React, { useContext, useEffect, useState } from 'react'
 import { WSContext } from '../App.jsx'
-import apiConfig from '../apiConfig'
+import apiConfig, { isDemo } from '../apiConfig'
 
 function InfoRow({ icon, label, value }) {
   return (
@@ -16,11 +16,16 @@ function InfoRow({ icon, label, value }) {
 
 export default function Profile({ onBack, onLogout }) {
   const { clockedIn } = useContext(WSContext)
-  const [profile, setProfile] = useState(null)
-  const [loading, setLoading] = useState(true)
+  const [profile, setProfile] = useState(isDemo ? {
+    name: 'Aarav Shah', status: 'active', phone: '+91 XXXXX 00124',
+    email: 'aarav@example.com', address: 'Bengaluru, Karnataka',
+    license_no: 'DEMO-0124', license_expiry: '2032-06-30', hourly_rate: 180,
+  } : null)
+  const [loading, setLoading] = useState(!isDemo)
   const [error, setError] = useState('')
 
   useEffect(() => {
+    if (isDemo) return
     const license = localStorage.getItem('guard_license') || ''
     fetch(`${apiConfig.apiUrl}/api/guard/profile`, {
       headers: { 'X-Guard-License': license },
@@ -151,7 +156,7 @@ export default function Profile({ onBack, onLogout }) {
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/>
             </svg>
-            Logout
+            {isDemo ? 'Exit demo' : 'Logout'}
           </button>
         </>
       )}

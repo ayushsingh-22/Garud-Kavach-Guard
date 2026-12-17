@@ -27,7 +27,9 @@ const healthUrl = PRIMARY_URL
   ? `${PRIMARY_URL}/api/health`
   : '/api/health'; // relative → goes through Vite proxy in dev
 
-(async () => {
+export const isDemo = ['/demo', '/demo/'].includes(window.location.pathname)
+
+async function checkHealth() {
   const attempts = [8000, 20000, 45000]; // timeouts: 8s, 20s, 45s
   for (let i = 0; i < attempts.length; i++) {
     try {
@@ -47,6 +49,8 @@ const healthUrl = PRIMARY_URL
   console.warn(`[api-fallback] Primary unreachable — switching to ${LOCALHOST_URL}`);
   apiConfig.apiUrl = LOCALHOST_URL;
   apiConfig.resolved = true;
-})();
+}
+
+if (!isDemo) checkHealth()
 
 export default apiConfig;

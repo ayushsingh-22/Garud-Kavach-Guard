@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import apiConfig from '../apiConfig'
+import apiConfig, { isDemo } from '../apiConfig'
 
 const DAY   = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 const MONTH = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
@@ -94,12 +94,23 @@ function ShiftCard({ shift }) {
 }
 
 // ── Main screen ────────────────────────────────────────────────────────────────
+function sampleShifts() {
+  const hour = 3_600_000
+  const start = Math.floor(Date.now() / hour) * hour - hour
+  return ['Lakeview Plaza', 'Orchid Tech Park', 'Orchid Tech Park', 'Lakeview Plaza'].map((client_name, id) => {
+    const time = start + (id - 1) * 24 * hour
+    return { id, client_name, start_time: new Date(time).toISOString(),
+      end_time: new Date(time + 8 * hour).toISOString(), actual_hours: id === 0 ? 8 : 0 }
+  })
+}
+
 export default function ShiftSchedule({ onBack }) {
-  const [shifts,  setShifts]  = useState([])
-  const [loading, setLoading] = useState(true)
+  const [shifts,  setShifts]  = useState(isDemo ? sampleShifts : [])
+  const [loading, setLoading] = useState(!isDemo)
   const [error,   setError]   = useState('')
 
   useEffect(() => {
+    if (isDemo) return
     const license = localStorage.getItem('guard_license') || ''
     const load = () => {
       fetch(`${apiConfig.apiUrl}/api/guard/shifts`, {

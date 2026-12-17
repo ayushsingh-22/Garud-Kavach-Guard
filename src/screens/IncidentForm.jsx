@@ -1,6 +1,6 @@
 import React, { useState, useRef } from 'react'
 import imageCompression from 'browser-image-compression'
-import apiConfig from '../apiConfig'
+import apiConfig, { isDemo } from '../apiConfig'
 
 const SEVERITIES = [
   { value: 'low',    label: 'Low',    color: 'var(--success)' },
@@ -9,8 +9,10 @@ const SEVERITIES = [
   { value: 'sos',    label: 'SOS',    color: 'var(--danger)' },
 ]
 
-export default function IncidentForm({ onBack }) {
-  const [form, setForm] = useState({ title: '', description: '', severity: 'medium' })
+export default function IncidentForm({ onBack, onDemoReport }) {
+  const [form, setForm] = useState(isDemo ? {
+    title: 'Gate B light outage', description: 'The entry light is out. Maintenance has been informed.', severity: 'medium',
+  } : { title: '', description: '', severity: 'medium' })
   const [photo, setPhoto] = useState(null)
   const [photoPreview, setPhotoPreview] = useState(null)
   const [loading, setLoading] = useState(false)
@@ -30,6 +32,11 @@ export default function IncidentForm({ onBack }) {
   const submit = async (e) => {
     e.preventDefault()
     if (!form.title.trim()) { setError('Title is required.'); return }
+    if (isDemo) {
+      onDemoReport({ ...form, title: form.title.trim(), photoPreview })
+      onBack()
+      return
+    }
     setError('')
     setLoading(true)
 
@@ -199,7 +206,7 @@ export default function IncidentForm({ onBack }) {
         )}
 
         <button type="submit" className="btn btn-danger" disabled={loading}>
-          {loading ? <span className="spinner" /> : 'Submit Incident Report'}
+          {loading ? <span className="spinner" /> : isDemo ? 'Submit Demo Report' : 'Submit Incident Report'}
         </button>
       </form>
     </div>

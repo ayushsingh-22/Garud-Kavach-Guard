@@ -90,6 +90,8 @@ export default function TokenEntry({ onToken, theme, toggleTheme }) {
             </button>
           </div>
         </form>
+        <a className="btn btn-outline demo-link" href="/demo">Try Demo →</a>
+        <p className="demo-caption">Explore a sample shift without a license.</p>
       </div>
     </div>
   )

@@ -1,4 +1,5 @@
 import React, { useContext, useState } from 'react'
+import { isDemo } from '../apiConfig'
 import { WSContext } from '../App.jsx'
 
 const statusColor = (wsState) => {
@@ -14,7 +15,7 @@ const statusLabel = (wsState) => {
 }
 
 export default function Dashboard({ onNav, theme, toggleTheme }) {
-  const { wsState, clockedIn, lastPos, clockIn, clockOut, sendSOS, sosSent, sosTime, clearSosSent } = useContext(WSContext)
+  const { report, wsState, clockedIn, lastPos, clockIn, clockOut, sendSOS, sosSent, sosTime, clearSosSent } = useContext(WSContext)
   const [loading, setLoading] = useState(false)
   const [sosConfirm, setSosConfirm] = useState(false)
 
@@ -47,10 +48,10 @@ export default function Dashboard({ onNav, theme, toggleTheme }) {
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', marginTop: '0.25rem' }}>
             <div className={wsState === 'open' ? 'status-dot-pulse' : ''} style={{
               width: 8, height: 8, borderRadius: '50%',
-              background: statusColor(wsState),
+              background: isDemo ? 'var(--accent)' : statusColor(wsState),
               boxShadow: wsState === 'open' ? `0 0 6px var(--success)` : 'none'
             }} />
-            <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{statusLabel(wsState)}</span>
+            <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{isDemo ? 'Simulated shift' : statusLabel(wsState)}</span>
           </div>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
@@ -78,13 +79,15 @@ export default function Dashboard({ onNav, theme, toggleTheme }) {
       <div className="card" style={{ marginBottom: '1rem' }}>
         <p className="section-label" style={{ marginBottom: '0.25rem' }}>Current Shift</p>
         <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)', marginBottom: '1rem' }}>
-          {clockedIn
+          {isDemo
+            ? (clockedIn ? 'On duty at Orchid Tech Park. Try reporting an incident below.' : 'Clock in at Orchid Tech Park to preview location tracking.')
+            : clockedIn
             ? 'Your location is being shared with the control room every minute.'
             : 'Clock in to start your shift and begin location sharing.'}
         </p>
         <button
           onClick={handleClockToggle}
-          disabled={loading || wsState !== 'open'}
+          disabled={loading || (!isDemo && wsState !== 'open')}
           className={`btn ${clockedIn ? 'btn-outline' : 'btn-success'}`}
         >
           {loading
@@ -105,12 +108,26 @@ export default function Dashboard({ onNav, theme, toggleTheme }) {
               </>
             )}
         </button>
-        {wsState !== 'open' && (
+        {!isDemo && wsState !== 'open' && (
           <p style={{ fontSize: '0.75rem', color: 'var(--warning)', marginTop: '0.75rem', textAlign: 'center' }}>
             Waiting for connection before you can clock in…
           </p>
         )}
       </div>
+
+      {report && (
+        <div className="card demo-report" role="status">
+          <strong>Demo report saved · {report.severity}</strong>
+          <p>{report.title}</p>
+          {(report.description || report.photoPreview) && (
+            <details>
+              <summary>View details</summary>
+              <p>{report.description}</p>
+              {report.photoPreview && <img src={report.photoPreview} alt="Incident attachment" width="100%" />}
+            </details>
+          )}
+        </div>
+      )}
 
       {/* Location */}
       {lastPos && (
@@ -119,7 +136,7 @@ export default function Dashboard({ onNav, theme, toggleTheme }) {
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/>
             </svg>
-            <p className="section-label" style={{ marginBottom: 0 }}>Last Known Location</p>
+            <p className="section-label" style={{ marginBottom: 0 }}>{isDemo ? 'Sample Location' : 'Last Known Location'}</p>
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem' }}>
             <div>
@@ -186,9 +203,9 @@ export default function Dashboard({ onNav, theme, toggleTheme }) {
         }}>
           <span style={{ fontSize: '1.5rem', lineHeight: 1 }}>🚨</span>
           <div style={{ flex: 1 }}>
-            <p style={{ fontWeight: 700, color: '#fef2f2', fontSize: '0.95rem', margin: 0 }}>SOS ACTIVE</p>
+            <p style={{ fontWeight: 700, color: '#fef2f2', fontSize: '0.95rem', margin: 0 }}>{isDemo ? 'SOS SIMULATED' : 'SOS ACTIVE'}</p>
             <p style={{ color: '#fca5a5', fontSize: '0.75rem', marginTop: '0.2rem' }}>
-              Control room alerted{sosTime ? ` at ${sosTime}` : ''}
+              {isDemo ? 'Simulation completed' : 'Control room alerted'}{sosTime ? ` at ${sosTime}` : ''}
             </p>
           </div>
           <button
@@ -207,7 +224,7 @@ export default function Dashboard({ onNav, theme, toggleTheme }) {
       {/* SOS */}
       <button
         onClick={handleSOS}
-        disabled={wsState !== 'open'}
+        disabled={!isDemo && wsState !== 'open'}
         className={`btn btn-danger ${!sosConfirm && !sosSent ? 'sos-btn' : ''}`}
         style={{
           marginBottom: '0.5rem', padding: '1.1rem', fontSize: '1rem', letterSpacing: '0.05em',
@@ -218,11 +235,13 @@ export default function Dashboard({ onNav, theme, toggleTheme }) {
           } : {})
         }}
       >
-        {sosSent ? '🚨 SOS SENT — Tap to Resend' : sosConfirm ? '\u26A0\uFE0F Tap again to CONFIRM SOS' : '\uD83C\uDD98 SEND SOS ALERT'}
+        {isDemo
+          ? (sosConfirm ? 'Tap again to confirm test' : 'Test SOS alert')
+          : sosSent ? '🚨 SOS SENT — Tap to Resend' : sosConfirm ? '\u26A0\uFE0F Tap again to CONFIRM SOS' : '\uD83C\uDD98 SEND SOS ALERT'}
       </button>
       {sosConfirm && (
         <p style={{ textAlign: 'center', fontSize: '0.75rem', color: '#f87171' }}>
-          SOS will alert the control room immediately with your location.
+          {isDemo ? 'This test will not contact the control room.' : 'SOS will alert the control room immediately with your location.'}
         </p>
       )}
     </div>
