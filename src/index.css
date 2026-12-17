@@ -682,7 +682,7 @@ input[aria-invalid="true"] { border-color: var(--danger); }
 /* ═══ Late tweaks ═════════════════════════════════════════════════════════ */
 /* The brand logo has navy lettering — give it a light plate in dark mode. */
 [data-theme="dark"] .topbar-logo,
-[data-theme="dark"] .brand-logo { background: #f8fafc; border-radius: 8px; padding: 2px 4px; }
+[data-theme="dark"] .brand-logo { background: #f8fafc; border-radius: 6px; padding: 4px 6px; box-sizing: content-box; }
 [data-theme="dark"] .auth-logo { background: #f8fafc; border-radius: 14px; padding: 8px 12px; box-sizing: content-box; }
 
 @media (max-width: 639px) {
