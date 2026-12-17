@@ -10,9 +10,21 @@ import IncidentForm from './screens/IncidentForm.jsx'
 import ShiftSchedule from './screens/ShiftSchedule.jsx'
 import TokenEntry   from './screens/TokenEntry.jsx'
 import Profile      from './screens/Profile.jsx'
+import Shell        from './components/Shell.jsx'
 
 // ─── WebSocket context ────────────────────────────────────────────────────────
-export const WSContext = React.createContext(null)
+import { WSContext } from './context'
+export { WSContext }
+
+const initialTheme = () =>
+  localStorage.getItem('guard_theme') ||
+  (window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
+
+const applyTheme = (theme) => {
+  document.documentElement.dataset.theme = theme
+  document.querySelector('meta[name="theme-color"]')
+    ?.setAttribute('content', theme === 'dark' ? '#0f172a' : '#ffffff')
+}
 
 // ─── App ──────────────────────────────────────────────────────────────────────
 export default function App() {
@@ -20,20 +32,21 @@ export default function App() {
 }
 
 function DemoApp() {
-  const [theme, setTheme] = useState('dark')
-  const [clockedIn, setClockedIn] = useState(false)
+  const [theme, setTheme] = useState(initialTheme)
+  const [clockInAt, setClockInAt] = useState(null)
   const [sosTime, setSosTime] = useState(null)
   const [report, setReport] = useState(null)
   useEffect(() => {
-    document.documentElement.dataset.theme = theme
+    applyTheme(theme)
     document.title = 'Guard Demo | Garud Kavach'
   }, [theme])
 
+  const clockedIn = Boolean(clockInAt)
   const ctx = {
-    clockedIn, report, setReport,
-    lastPos: clockedIn ? { lat: 12.9716, lng: 77.5946 } : null,
-    clockIn: () => setClockedIn(true),
-    clockOut: () => setClockedIn(false),
+    clockedIn, clockInAt, report, setReport,
+    lastPos: clockedIn ? { lat: 12.9716, lng: 77.5946, at: clockInAt } : null,
+    clockIn: () => setClockInAt(new Date()),
+    clockOut: () => setClockInAt(null),
     sosTime, sosSent: Boolean(sosTime),
     sendSOS: () => setSosTime(new Date().toLocaleTimeString()),
     clearSosSent: () => setSosTime(null),
@@ -44,13 +57,14 @@ function DemoApp() {
 }
 
 function LiveApp() {
-  const [theme, setTheme] = useState(() => localStorage.getItem('guard_theme') || 'dark')
+  const [theme, setTheme] = useState(initialTheme)
   const [token, setToken] = useState(() =>
     new URLSearchParams(window.location.search).get('license') ||
     localStorage.getItem('guard_license') || ''
   )
   const [wsState, setWsState]       = useState('disconnected') // disconnected | connecting | open
   const [clockedIn, setClockedIn]   = useState(false)
+  const [clockInAt, setClockInAt]   = useState(null)
   const [lastPos, setLastPos]       = useState(null)
   const [sosSent, setSosSent]       = useState(false)
   const [sosTime, setSosTime]       = useState(null)
@@ -65,7 +79,7 @@ function LiveApp() {
 
   // Apply theme
   useEffect(() => {
-    document.documentElement.setAttribute('data-theme', theme)
+    applyTheme(theme)
     localStorage.setItem('guard_theme', theme)
   }, [theme])
 
@@ -151,7 +165,7 @@ function LiveApp() {
         return
       }
       navigator.geolocation.getCurrentPosition(
-        p => resolve({ lat: p.coords.latitude, lng: p.coords.longitude }),
+        p => resolve({ lat: p.coords.latitude, lng: p.coords.longitude, at: new Date() }),
         err => reject(err),
         { enableHighAccuracy: true, timeout: 10000 }
       )
@@ -164,6 +178,7 @@ function LiveApp() {
     setLastPos(pos)
     sendMsg({ type: 'clockin', lat: pos.lat, lng: pos.lng, timestamp: new Date().toISOString() })
     setClockedIn(true)
+    setClockInAt(new Date())
 
     // Start pinging location every 60s
     clearInterval(pingTimer.current)
@@ -182,6 +197,7 @@ function LiveApp() {
     try { pos = await getCurrentPos() } catch (_) {}
     sendMsg({ type: 'clockout', lat: pos.lat, lng: pos.lng, timestamp: new Date().toISOString() })
     setClockedIn(false)
+    setClockInAt(null)
   }, [sendMsg, lastPos])
 
   // ── SOS ──────────────────────────────────────────────────────────────────────
@@ -203,7 +219,7 @@ function LiveApp() {
     return <TokenEntry onToken={t => setToken(t)} theme={theme} toggleTheme={toggleTheme} />
   }
 
-  const ctx = { wsState, clockedIn, lastPos, clockIn, clockOut, sendSOS, sendMsg, token, sosSent, sosTime, clearSosSent }
+  const ctx = { wsState, clockedIn, clockInAt, lastPos, clockIn, clockOut, sendSOS, sendMsg, token, sosSent, sosTime, clearSosSent }
 
   return <GuardScreens ctx={ctx} theme={theme} toggleTheme={toggleTheme} handleLogout={handleLogout} />
 }
@@ -211,61 +227,16 @@ function LiveApp() {
 function GuardScreens({ ctx, theme, toggleTheme, handleLogout }) {
   const [screen, setScreen] = useState('dashboard')
   useEffect(() => { window.scrollTo(0, 0) }, [screen])
+  const home = () => setScreen('dashboard')
 
   return (
     <WSContext.Provider value={ctx}>
-      <div className="app">
-        {isDemo && (
-          <aside className="demo-bar">
-            <strong>Interactive demo</strong>
-            <a href="/demo">Reset</a>
-            <a href="/">Exit demo</a>
-            <p>Sample GPS only. Reports and SOS alerts stay in this tab.</p>
-          </aside>
-        )}
-        {/* ── Screen router ── */}
-        {screen === 'dashboard' && <Dashboard onNav={setScreen} theme={theme} toggleTheme={toggleTheme} />}
-        {screen === 'incident'  && <IncidentForm onDemoReport={ctx.setReport} onBack={() => setScreen('dashboard')} />}
-        {screen === 'shifts'    && <ShiftSchedule onBack={() => setScreen('dashboard')} />}
-        {screen === 'profile'   && <Profile onBack={() => setScreen('dashboard')} onLogout={handleLogout} />}
-
-        {/* ── Bottom nav ── */}
-        <nav className="bottom-nav">
-          {[
-            { id: 'dashboard', label: 'Home', icon: (
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round">
-                <path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/>
-              </svg>
-            )},
-            { id: 'incident', label: 'Report', icon: (
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round">
-                <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/>
-                <line x1="12" x2="12" y1="9" y2="13"/><line x1="12" x2="12.01" y1="17" y2="17"/>
-              </svg>
-            )},
-            { id: 'shifts', label: 'Shifts', icon: (
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round">
-                <rect width="18" height="18" x="3" y="4" rx="2" ry="2"/><line x1="16" x2="16" y1="2" y2="6"/>
-                <line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/>
-              </svg>
-            )},
-            { id: 'profile', label: 'Profile', icon: (
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>
-              </svg>
-            )},
-          ].map(item => (
-            <button
-              key={item.id}
-              onClick={() => setScreen(item.id)}
-              className={`nav-item ${screen === item.id ? 'active' : ''}`}
-            >
-              {item.icon}
-              {item.label}
-            </button>
-          ))}
-        </nav>
-      </div>
+      <Shell screen={screen} setScreen={setScreen} theme={theme} toggleTheme={toggleTheme} onLogout={handleLogout}>
+        {screen === 'dashboard' && <Dashboard onNav={setScreen} />}
+        {screen === 'incident'  && <IncidentForm onDemoReport={ctx.setReport} onBack={home} />}
+        {screen === 'shifts'    && <ShiftSchedule />}
+        {screen === 'profile'   && <Profile onLogout={handleLogout} />}
+      </Shell>
     </WSContext.Provider>
   )
 }

@@ -1,12 +1,13 @@
 import React, { useState, useRef } from 'react'
 import imageCompression from 'browser-image-compression'
 import apiConfig, { isDemo } from '../apiConfig'
+import Icon from '../components/Icon.jsx'
 
 const SEVERITIES = [
-  { value: 'low',    label: 'Low',    color: 'var(--success)' },
-  { value: 'medium', label: 'Medium', color: 'var(--warning)' },
-  { value: 'high',   label: 'High',   color: '#f97316' },
-  { value: 'sos',    label: 'SOS',    color: 'var(--danger)' },
+  { value: 'low',    label: 'Low',    hint: 'Minor, no risk',     tone: 'success' },
+  { value: 'medium', label: 'Medium', hint: 'Needs attention',    tone: 'warning' },
+  { value: 'high',   label: 'High',   hint: 'Urgent response',    tone: 'orange'  },
+  { value: 'sos',    label: 'SOS',    hint: 'Danger to life',     tone: 'danger'  },
 ]
 
 export default function IncidentForm({ onBack, onDemoReport }) {
@@ -29,9 +30,15 @@ export default function IncidentForm({ onBack, onDemoReport }) {
     reader.readAsDataURL(file)
   }
 
+  const clearPhoto = () => {
+    setPhoto(null)
+    setPhotoPreview(null)
+    if (fileRef.current) fileRef.current.value = ''
+  }
+
   const submit = async (e) => {
     e.preventDefault()
-    if (!form.title.trim()) { setError('Title is required.'); return }
+    if (!form.title.trim()) { setError('Please add a short title.'); return }
     if (isDemo) {
       onDemoReport({ ...form, title: form.title.trim(), photoPreview })
       onBack()
@@ -92,83 +99,64 @@ export default function IncidentForm({ onBack, onDemoReport }) {
 
   if (success) {
     return (
-      <div style={{
-        minHeight: '100vh', display: 'flex', flexDirection: 'column',
-        alignItems: 'center', justifyContent: 'center', padding: '2rem', textAlign: 'center'
-      }}>
-        <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="var(--success)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ marginBottom: '1rem' }}>
-          <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/>
-        </svg>
-        <h2 style={{ color: 'var(--success)', fontWeight: 700 }}>Incident Reported</h2>
-        <p style={{ color: 'var(--text-muted)', marginTop: '0.5rem' }}>Returning to dashboard…</p>
+      <div className="card result-card">
+        <span className="icon-tile icon-tile-lg tone-success"><Icon name="check" size={28} /></span>
+        <h2>Incident reported</h2>
+        <p>The control room has your report. Returning to the dashboard…</p>
       </div>
     )
   }
 
-  return (
-    <div style={{ padding: '1.25rem', paddingBottom: '5rem' }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '1.5rem' }}>
-        <button onClick={onBack} className="back-btn">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
-        </button>
-        <h1 style={{ fontSize: '1.25rem', fontWeight: 700, color: 'var(--text)' }}>Report Incident</h1>
-      </div>
+  const titleLen = form.title.length
 
-      <form onSubmit={submit}>
-        {/* Severity */}
-        <div className="form-group">
-          <label>Severity</label>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4,1fr)', gap: '0.5rem' }}>
+  return (
+    <form onSubmit={submit} className="form-layout">
+      <section className="card">
+        <div className="field">
+          <label id="severity-label">How serious is it?</label>
+          <div className="seg-grid" role="radiogroup" aria-labelledby="severity-label">
             {SEVERITIES.map(s => (
               <button
                 key={s.value}
                 type="button"
+                role="radio"
+                aria-checked={form.severity === s.value}
                 onClick={() => setForm(f => ({ ...f, severity: s.value }))}
-                style={{
-                  padding: '0.6rem 0.25rem',
-                  borderRadius: 8,
-                  border: `2px solid ${form.severity === s.value ? s.color : 'var(--border)'}`,
-                  background: form.severity === s.value ? 'var(--accent-soft)' : 'var(--surface)',
-                  color: form.severity === s.value ? s.color : 'var(--text-muted)',
-                  fontSize: '0.7rem',
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                  transition: 'all 0.15s'
-                }}
+                className={`seg tone-${s.tone} ${form.severity === s.value ? 'selected' : ''}`}
               >
-                {s.label}
+                <span className="seg-top"><span className="dot" />{s.label}</span>
+                <span className="seg-hint">{s.hint}</span>
               </button>
             ))}
           </div>
         </div>
 
-        <div className="form-group">
-          <label htmlFor="title">Title *</label>
+        <div className="field">
+          <label htmlFor="title">Title <span className="req">*</span></label>
           <input
             id="title"
             type="text"
-            placeholder="Brief description of the incident"
+            placeholder="e.g. Unknown vehicle at Gate 2"
             value={form.title}
-            onChange={e => setForm(f => ({ ...f, title: e.target.value }))}
+            onChange={e => { setForm(f => ({ ...f, title: e.target.value })); setError('') }}
             maxLength={120}
           />
+          <p className="field-hint">{titleLen}/120</p>
         </div>
 
-        <div className="form-group">
+        <div className="field">
           <label htmlFor="desc">Details</label>
           <textarea
             id="desc"
             rows={4}
-            placeholder="What happened? Include any relevant details…"
+            placeholder="What happened, who was involved, and what action you took…"
             value={form.description}
             onChange={e => setForm(f => ({ ...f, description: e.target.value }))}
-            style={{ resize: 'vertical' }}
           />
         </div>
 
-        {/* Photo */}
-        <div className="form-group">
-          <label>Photo (optional)</label>
+        <div className="field">
+          <label>Photo <span className="optional">(optional)</span></label>
           <input
             ref={fileRef}
             type="file"
@@ -178,37 +166,39 @@ export default function IncidentForm({ onBack, onDemoReport }) {
             style={{ display: 'none' }}
           />
           {photoPreview ? (
-            <div style={{ position: 'relative' }}>
-              <img src={photoPreview} alt="preview" style={{ width: '100%', borderRadius: 8, maxHeight: 200, objectFit: 'cover' }} />
-              <button
-                type="button"
-                onClick={() => { setPhoto(null); setPhotoPreview(null) }}
-                style={{
-                  position: 'absolute', top: 8, right: 8,
-                  background: 'rgba(0,0,0,0.6)', border: 'none', color: '#fff',
-                  borderRadius: '50%', width: 28, height: 28, cursor: 'pointer', fontSize: '0.8rem'
-                }}
-              >✕</button>
+            <div className="photo-preview">
+              <img src={photoPreview} alt="Selected attachment" />
+              <button type="button" className="photo-remove" onClick={clearPhoto} aria-label="Remove photo">
+                <Icon name="x" size={16} />
+              </button>
             </div>
           ) : (
-            <button
-              type="button"
-              className="btn btn-outline"
-              onClick={() => fileRef.current?.click()}
-            >
-              Take / Choose Photo
+            <button type="button" className="dropzone" onClick={() => fileRef.current?.click()}>
+              <span className="icon-tile tone-accent"><Icon name="camera" size={22} /></span>
+              <span className="dropzone-title">Take or choose a photo</span>
+              <span className="dropzone-sub">Large photos are compressed automatically</span>
             </button>
           )}
         </div>
 
-        {error && (
-          <p style={{ color: 'var(--danger)', fontSize: '0.85rem', marginBottom: '0.75rem' }}>{error}</p>
-        )}
+        {error && <p className="form-error" role="alert"><Icon name="alert" size={16} />{error}</p>}
 
-        <button type="submit" className="btn btn-danger" disabled={loading}>
-          {loading ? <span className="spinner" /> : isDemo ? 'Submit Demo Report' : 'Submit Incident Report'}
-        </button>
-      </form>
-    </div>
+        <div className="form-actions">
+          <button type="button" className="btn btn-ghost" onClick={onBack} disabled={loading}>Cancel</button>
+          <button type="submit" className="btn btn-primary btn-lg" disabled={loading}>
+            {loading ? <span className="spinner spinner-light" /> : <><Icon name="arrowRight" size={18} />{isDemo ? 'Submit demo report' : 'Submit report'}</>}
+          </button>
+        </div>
+      </section>
+
+      <aside className="card form-aside">
+        <h2 className="card-title">Before you submit</h2>
+        <ul className="tips">
+          <li><Icon name="pin" size={16} />Your current GPS location is attached automatically.</li>
+          <li><Icon name="camera" size={16} />A clear photo helps the control room respond faster.</li>
+          <li><Icon name="siren" size={16} />If anyone is in danger, use the SOS button first.</li>
+        </ul>
+      </aside>
+    </form>
   )
 }
